@@ -4,13 +4,13 @@ from pathlib import Path
 import re
 
 from ..settings import FIELD_BOUNDS, GROUPS, REPORT_LAG, TARGET
-from .contracts import Observation, Outcome
+from .contracts import Comparison, Observation, Outcome
 
 
 CASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,43}\Z")
+METER_ID = re.compile(r"[A-Za-z0-9一-鿿][A-Za-z0-9._\-一-鿿]{0,31}\Z")
 MAX_RECORDS = 2500
-
-
+DEFAULT_METER = "原表"
 def read_stream(path: Path) -> list:
     items = []
     with path.open(encoding="utf-8-sig") as source:
@@ -55,6 +55,16 @@ def identity(row: object) -> str:
     return row["case_id"]
 
 
+def meter_name(raw: object, default: str | None = DEFAULT_METER) -> str:
+    if raw is None:
+        if default is None:
+            raise ValueError("电流表编号缺失或格式不合法")
+        return default
+    if not isinstance(raw, str) or not METER_ID.fullmatch(raw):
+        raise ValueError("电流表编号缺失或格式不合法")
+    return raw
+
+
 def observation(row: dict) -> Observation:
     case_id = identity(row)
     day = integer(row.get("day"), 1, 36_500, "发生日")
@@ -63,6 +73,7 @@ def observation(row: dict) -> Observation:
     if not isinstance(row.get("group"), str) or row["group"] not in GROUPS:
         raise ValueError("业务分组不在档案内")
     clock = integer(row.get("clock"), 0, 95, "15 分钟时段")
+    meter = meter_name(row.get("meter"))
     fields = row.get("measurements")
     if not isinstance(fields, dict) or set(fields) - FIELD_BOUNDS.keys():
         raise ValueError("测量字段与单据档案不一致")
@@ -76,7 +87,62 @@ def observation(row: dict) -> Observation:
             if upper == 1 and lower == 0 and value not in (0, 1):
                 raise ValueError(f"{field} 只接收 0 或 1")
         reported[field] = value
-    return Observation(case_id, row["group"], day, arrived, revision, clock, reported)
+    return Observation(
+        case_id,
+        row["group"],
+        day,
+        arrived,
+        revision,
+        clock,
+        reported,
+        meter,
+        reported["current"],
+    )
+
+
+def comparison(row: dict) -> Comparison:
+    """解析一条同场双表对照记录，允许常见的两种字段排列。"""
+    if not isinstance(row, dict):
+        raise ValueError("对照记录须为对象")
+    case_id = row.get("case_id")
+    if case_id is not None:
+        identity({"case_id": case_id})
+    day = integer(row.get("day", row.get("arrived")), 1, 36_500, "对照发生日")
+    arrived = integer(row.get("arrived", day), day, 36_500, "对照入账日")
+    pairs = []
+    readings = row.get("readings")
+    if isinstance(readings, dict):
+        pairs = list(readings.items())
+    elif isinstance(readings, list):
+        pairs = [
+            (item.get("meter"), item.get("current"))
+            for item in readings
+            if isinstance(item, dict)
+        ]
+    else:
+        for side in ("left", "right"):
+            panel = row.get(side)
+            if panel is not None:
+                if not isinstance(panel, dict):
+                    raise ValueError("对照读数须为对象")
+                pairs.append((panel.get("meter"), panel.get("current")))
+    if len(pairs) != 2:
+        raise ValueError("对照记录须包含两块表的同场读数")
+    parsed = []
+    for meter, value in pairs:
+        label = meter_name(meter, None)
+        amount = number(value, "current")
+        if not 0.5 <= amount <= 200:
+            raise ValueError("对照电流超出可换算范围")
+        parsed.append((label, amount))
+    if parsed[0][0] == parsed[1][0]:
+        raise ValueError("对照记录的两块表须不同")
+    return Comparison(
+        str(case_id) if case_id is not None else "",
+        day,
+        arrived,
+        tuple(parsed),
+    )
 
 
 def outcome(row: dict) -> Outcome:

@@ -40,6 +40,7 @@ def compile_delivery(
             "reasons": causes,
             "rejected": sum(counts_by_stream.values()),
             "trained": model["training_support"],
+            "meter_status": _meter_tally(details),
         },
         "resource": plan.resource_use,
         "intake": {
@@ -48,6 +49,7 @@ def compile_delivery(
             "labels": len(intake.outcomes),
             "reasons": dict(counts_by_stream),
             "exceptions": [asdict(issue) for issue in intake.rejections],
+            "meters": intake.meters,
         },
         "model": model,
         "evaluation": assessment.report,
@@ -71,9 +73,22 @@ def compile_delivery(
     return Delivery(checksum, snapshot, len(plan.decisions), plan.used, body)
 
 
+def _meter_tally(details):
+    return dict(
+        Counter(
+            evidence["meter"]["status"]
+            for evidence in details.values()
+            if evidence.get("meter")
+        ).most_common()
+    )
+
+
 def evidence(report: dict, step: str):
     return {
-        "ingestion": report["intake"],
+        "ingestion": {
+            **report["intake"],
+            "meter_chain": report["intake"]["meters"],
+        },
         "features": report["signal_ranges"],
         "model": report["model"],
         "replay": report["evaluation"],

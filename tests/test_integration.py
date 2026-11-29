@@ -90,3 +90,37 @@ def test_explicit_plan_and_generation_guard_round_trip(handler, original):
         ).status_code
         == 409
     )
+
+
+def test_meter_chain_is_exposed_and_visible_at_snapshot(handler, original):
+    command = {"packet": original, "capacity": DEFAULT_BUDGET, "as_of": DEFAULT_DAY}
+    body = handler.post("/api/plan", json=command).json()
+    meters = body["intake"]["meters"]["meters"]
+    assert meters["原表"]["status"] == "ORIGINAL"
+    assert all(
+        row["status"] in {"CONVERTED", "UNTRACEABLE", "AMBIGUOUS"}
+        for name, row in meters.items()
+        if name != "原表"
+    )
+    # 晚到一天的对照不改变当日试算，但会在入账日之后参与。
+    packet = {key: list(value) for key, value in original.items()}
+    packet["comparisons"].append(
+        {
+            "case_id": "CMP-LATE",
+            "day": DEFAULT_DAY,
+            "arrived": DEFAULT_DAY + 1,
+            "readings": [
+                {"meter": "原表", "current": 30.0},
+                {"meter": "M9", "current": 27.0},
+            ],
+        }
+    )
+    delayed = handler.post(
+        "/api/plan",
+        json={"packet": packet, "capacity": DEFAULT_BUDGET, "as_of": DEFAULT_DAY},
+    ).json()
+    # 晚到对照只留在隔离证据，不改变当日的决策、测量证据与模型。
+    assert delayed["decisions"] == body["decisions"]
+    assert delayed["row_evidence"] == body["row_evidence"]
+    assert delayed["model"] == body["model"]
+    assert delayed["intake"]["reasons"].get("COMPARISON_NOT_VISIBLE") == 1

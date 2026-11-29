@@ -8,6 +8,7 @@ const reasons = {
   CROSS_SHIFT: '作业跨班', BUSINESS_LOCK: '前置条件锁定', TRUST_REVIEW: '需要人工确认', BELOW_ACTION: '低于处置门限',
   MISSING_DECISION_FIELD: '关键字段缺测', BACKTEST_GATE: '回放核验未通过', REGIME_CHANGED: '分布偏移',
   LOW_SUPPORT: '可比样本不足', OUT_OF_REFERENCE: '读数超出参考',
+  METER_UNTRACEABLE: '电流表接不上原表', METER_AMBIGUOUS: '换算路径超差',
 };
 const nfmt = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 
@@ -69,6 +70,17 @@ function showDetails(row) {
   if (row.low !== null) items.push(['估计区间', `${number(row.low)} – ${number(row.high)}`]);
   const operation = evidence.operational_check;
   if (operation) items.push([operation.impact_label, number(operation.impact)], [operation.headroom_label, number(operation.headroom)]);
+  const meter = evidence.meter;
+  if (meter) {
+    const scale = meter.status === 'ORIGINAL'
+      ? '原表直读'
+      : meter.status === 'CONVERTED'
+        ? `${meter.hops} 代换算至原表 · 偏移 ${number(meter.shift_amps)} A`
+        : meter.status === 'AMBIGUOUS'
+          ? `两条路径差 ${number(meter.spread_amps)} A`
+          : '接不上原表';
+    items.push(['电流表', meter.label], ['电流尺度', scale]);
+  }
   for (const [key, value] of items) list.append(node('dt', key), node('dd', value));
   ui.detail.append(title, status, action, list);
   const review = [...(row.details || []), ...evidence.trust_reasons].map(reason => reasons[reason] || reason);

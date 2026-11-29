@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from .cut_batches.service import known_labels, sample, stage
+from .cut_batches.service import known_labels, sample, stage, trainable
 from .blade_signature.service import (
     encode,
     fit_audit,
@@ -38,8 +38,14 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
     training_snapshot = stage(packet, bounds.train_before - 1)
     bank = learn_bank(training_snapshot.observations, bounds.train_before)
     signals = [encode(row, bank) for row in intake.observations]
-    history = [encode(row, bank) for row in training_snapshot.observations]
-    model = fit(history, known_labels(training_snapshot, bounds.train_before - 1))
+    history = [
+        encode(row, bank) for row in training_snapshot.observations
+    ]
+    # 训练与在线试算都只用能换回原表尺度的电流，避免同一特征在两处口径不同。
+    model = fit(
+        [encode(row, bank) for row in trainable(training_snapshot.observations)],
+        known_labels(training_snapshot, bounds.train_before - 1),
+    )
     assessment = backcheck(signals, intake, bounds, model)
     # 候选只用在快照日已入账的单据，候选结果标签不参与得分。
     ready = [

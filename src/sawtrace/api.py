@@ -43,6 +43,7 @@ class Feed(BaseModel):
     model_config = ConfigDict(extra="forbid")
     observations: list = Field(max_length=2500)
     outcomes: list = Field(max_length=2500)
+    comparisons: list = Field(default_factory=list, max_length=2500)
 
 
 class PlanInput(BaseModel):

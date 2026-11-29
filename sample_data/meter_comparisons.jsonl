@@ -1,0 +1,6 @@
+{"case_id":"CMP-035-ORIG-M2","day":35,"arrived":35,"readings":[{"meter":"原表","current":35.0},{"meter":"M2","current":33.0189}]}
+{"case_id":"CMP-082-M2-M3","day":82,"arrived":82,"readings":[{"meter":"M2","current":33.0188679245283},{"meter":"M3","current":34.0401}]}
+{"case_id":"CMP-122-M3-M4","day":122,"arrived":122,"readings":[{"meter":"M3","current":34.04007002528691},{"meter":"M4","current":33.0486}]}
+{"case_id":"CMP-138-D1-ORIG","day":138,"arrived":138,"readings":[{"meter":"D1","current":31.0},{"meter":"原表","current":31.0}]}
+{"case_id":"CMP-138-D2-ORIG","day":138,"arrived":138,"readings":[{"meter":"D2","current":31.0},{"meter":"原表","current":31.0}]}
+{"case_id":"CMP-139-D1-D2","day":139,"arrived":139,"readings":[{"meter":"D1","current":31.0},{"meter":"D2","current":33.6}]}

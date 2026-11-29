@@ -27,6 +27,7 @@ def paired(signals, intake, after, before, reference_day, model):
         if after <= item.record.day < before
         and item.record.arrived <= reference_day
         and item.record.case_id in labels
+        and item.record.meter_status in ("ORIGINAL", "CONVERTED")
     ]
 
 

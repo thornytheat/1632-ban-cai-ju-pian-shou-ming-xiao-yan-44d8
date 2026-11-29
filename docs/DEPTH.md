@@ -15,6 +15,8 @@
 | M7 | shopfloor_certificate | 逐单证据与资源守恒 | `src/sawtrace/shopfloor_certificate/service.py` | `tests/test_shopfloor_certificate.py` |
 | M8 | blade_history | 版本登记与追溯 | `src/sawtrace/blade_history/service.py` | `tests/test_blade_history.py` |
 
+M1 的电流表换算链（同场对照建图、多代换回原表、路径超差与断链判定）在 `src/sawtrace/cut_batches/metering.py`，回归用例见 `tests/test_metering.py`。
+
 ## 易错边界
 
 | 用例 | 业务后果 | 处理位置 | 验证位置 |
@@ -28,3 +30,5 @@
 | TRAP-44 | 稀疏或常量参考出现越界值时拦住自动分派 | `src/sawtrace/feedstock_regimes/service.py` | `tests/test_feedstock_regimes.py::test_constant_distribution_detects_outside` |
 | TRAP-53 | 同批重排仍得到相同证据和决策 | `src/sawtrace/shopfloor_certificate/service.py` | `tests/test_shopfloor_certificate.py::test_report_is_permutation_invariant` |
 | TRAP-54 | 单笔推理与合并调用的结果一致 | `src/sawtrace/kerf_ridge/service.py` | `tests/test_kerf_ridge.py::test_score_is_batch_invariant` |
+| TRAP-55 | 换代表电流换回原表后才参与训练与试算，双表只算一笔 | `src/sawtrace/cut_batches/metering.py` | `tests/test_metering.py::test_training_and_online_use_the_same_original_scale` |
+| TRAP-56 | 接不上原表或两条换回路径差超过一安培转人工 | `src/sawtrace/feedstock_regimes/service.py` | `tests/test_metering.py::test_untraceable_meter_is_withheld_and_routes_manual` |

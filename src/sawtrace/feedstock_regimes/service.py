@@ -1,6 +1,12 @@
 from collections import defaultdict
 
-from ..settings import CRITICAL_FIELDS, GROUPS, WATCH_FEATURE
+from ..settings import (
+    CRITICAL_FIELDS,
+    GROUPS,
+    METER_REASON_AMBIGUOUS,
+    METER_REASON_UNTRACEABLE,
+    WATCH_FEATURE,
+)
 from .diagnostics import readiness, shift_alerts
 from .contracts import Check, DriftReport, Gate
 from .population import compare, extreme_signal, missing_rate
@@ -62,6 +68,12 @@ def decide(signal, report, assessment_passed, reference):
     notes = []
     if set(signal.missing) & CRITICAL_FIELDS:
         notes.append("MISSING_DECISION_FIELD")
+    if signal.record.meter_status == "UNTRACEABLE":
+        # 接不上原表的单据不进入自动估计。
+        notes.append(METER_REASON_UNTRACEABLE)
+    elif signal.record.meter_status == "AMBIGUOUS":
+        # 同一读数两条换算路径相差超过一安培。
+        notes.append(METER_REASON_AMBIGUOUS)
     if not assessment_passed:
         notes.append("BACKTEST_GATE")
     cohort = report.groups[signal.record.group]

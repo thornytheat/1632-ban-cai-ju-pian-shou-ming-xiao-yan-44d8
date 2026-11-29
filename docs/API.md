@@ -1,6 +1,7 @@
 # 服务接口
 
-`GET /api/plan?capacity=15` 返回默认快照下的完整方案。`POST /api/plan` 支持提交本地记录，`packet` 内仅含 `observations` 和 `outcomes` 列表。
+`GET /api/plan?capacity=15` 返回默认快照下的完整方案。`POST /api/plan` 支持提交本地记录，`packet` 内可含 `observations`、`outcomes` 和可选的 `comparisons`（同场双表对照）列表。
+`GET /api/modules/cut_batches` 的接入证据含 `meters`：原表、各换代表的换算状态、路径与倍率，以及成对的对照读数。
 
 `GET /api/summary` 返回简读版。`GET /api/decisions/<case_id>` 回读对应测量与标准化特征。`GET /api/compare?capacity=15&against=0` 显示两档额度的逐单状态变更。
 

@@ -2,7 +2,14 @@ from collections import defaultdict
 from statistics import median
 
 from ..cut_batches.contracts import Observation
-from ..settings import FIELD_BOUNDS, GROUPS, REPORT_LAG, SIGNAL_NAMES
+from ..settings import (
+    FIELD_BOUNDS,
+    GROUPS,
+    METER_STATUS_CONVERTED,
+    METER_STATUS_ORIGINAL,
+    REPORT_LAG,
+    SIGNAL_NAMES,
+)
 from .contracts import FeatureBank, Scale, Signal
 from .coverage import fit_audit, measure_sensitivity, reference_summary
 from .domain import default_fills, domain_factors, robust_scale, usable_report
@@ -31,13 +38,14 @@ def make_scale(rows: list[Observation], backup: dict[str, float]) -> Scale:
 
 
 def learn_bank(observations: tuple[Observation, ...], cutoff: int) -> FeatureBank:
-    # 拟合统计量使用决定时已见且训练冻结前到达的测量。
+    # 拟合统计量使用决定时已见且训练冻结前到达的测量；电流接不上原表的单据不参与。
     history = [
         item
         for item in observations
         if item.day < cutoff
         and item.arrived < cutoff
         and item.arrived <= item.day + REPORT_LAG
+        and item.meter_status in (METER_STATUS_ORIGINAL, METER_STATUS_CONVERTED)
     ]
     by_group = defaultdict(list)
     for item in history:
@@ -69,14 +77,27 @@ def encode(record: Observation, bank: FeatureBank) -> Signal:
 
 
 def trace(signal: Signal) -> dict:
+    record = signal.record
     return {
-        "case_id": signal.record.case_id,
+        "case_id": record.case_id,
         "feature_reference": signal.reference,
         "missing": list(signal.missing),
         "features": dict(zip(SIGNAL_NAMES, signal.vector)),
         "standardized": dict(zip(SIGNAL_NAMES, signal.normalized)),
-        "measurements": signal.record.reported,
-        "decision_day": signal.record.day + REPORT_LAG,
+        "measurements": record.reported,
+        "source_current": record.source_current,
+        "meter": {
+            "label": record.meter,
+            "status": record.meter_status,
+            "hops": record.meter_hops,
+            "shift_amps": round(record.meter_offset, 7),
+            "spread_amps": None
+            if record.meter_spread is None
+            else round(record.meter_spread, 7),
+            "paths": [list(path) for path in record.meter_paths],
+            "reason": record.meter_reason,
+        },
+        "decision_day": record.day + REPORT_LAG,
     }
 
 
